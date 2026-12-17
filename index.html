@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b14"><meta name="description" content="Stonic — your personal AI companion">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<title>Stonic — AI Companion</title>
+<style>
+:root{--bg:#080a12;--panel:#111522;--panel2:#171d2d;--line:#252d43;--txt:#f3f5ff;--muted:#9ba6c0;--cyan:#62e7f4;--violet:#a78bfa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#20234b 0,transparent 48%),var(--bg);color:var(--txt);font:15px Inter,system-ui,Arial,sans-serif;min-height:100vh}
+.app{max-width:760px;margin:auto;min-height:100vh;padding:env(safe-area-inset-top) 18px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+header{height:66px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}
+.brand{font-size:20px;font-weight:850;letter-spacing:4px}.brand span{color:var(--cyan)}.status{font-size:11px;color:var(--muted);letter-spacing:1px}
+.hero{text-align:center;padding:30px 0 20px}.eyebrow{color:var(--cyan);font-size:10px;letter-spacing:3px;font-weight:800}
+.orb-wrap{height:220px;display:grid;place-items:center;position:relative}.orb{width:164px;height:164px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#b6fbff 0,#62e7f4 9%,#6565c9 35%,#25234d 62%,#101421 72%);box-shadow:0 0 35px #57dff455,0 0 100px #8271ff36,inset -12px -15px 28px #090b16;position:relative;animation:float 5s ease-in-out infinite}
+.orb:before,.orb:after{content:"";position:absolute;inset:-14px;border:1px solid #7cecf566;border-radius:50%;transform:scaleY(.35) rotate(-18deg)}.orb:after{inset:-27px;transform:scaleY(.25) rotate(22deg);border-color:#a78bfa66}
+@keyframes float{50%{transform:translateY(-8px)}}h1{font-size:32px;margin:4px 0 7px;letter-spacing:1px}.sub{color:var(--muted);margin:0}
+.tabs{display:flex;gap:8px;margin:14px 0}.tab{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:12px;border-radius:13px;font-weight:700}.tab.active{background:#202b43;color:var(--cyan);border-color:#4b8d9c}
+.panel{background:linear-gradient(145deg,#141a2a,#0e1220);border:1px solid var(--line);border-radius:20px;padding:16px;min-height:220px;display:flex;flex-direction:column}
+.panel h2{font-size:14px;margin:0 0 12px;color:#dce7ff}.messages{display:flex;flex-direction:column;gap:10px;flex:1;max-height:290px;overflow:auto;padding:2px}
+.msg{max-width:88%;padding:11px 13px;border-radius:15px;line-height:1.45;background:#20283a;color:#e9efff;align-self:flex-start}.msg.me{align-self:flex-end;background:#253c50;color:#dffaff}.hint{color:var(--muted);font-size:12px;line-height:1.5}
+.composer{display:flex;gap:8px;margin-top:12px}.composer input{min-width:0;flex:1;background:#080d18;border:1px solid var(--line);border-radius:13px;color:white;padding:13px;font-size:14px;outline:none}.btn{border:0;border-radius:13px;background:linear-gradient(135deg,#54dbe9,#8274ed);color:#07111b;font-weight:850;padding:0 16px}.actions{display:flex;gap:10px;margin-top:12px}.action{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:13px;color:#dfe8ff;padding:12px;font-weight:700}.action:active,.btn:active{transform:scale(.98)}
+.section{display:none}.section.active{display:block}.personas{display:grid;grid-template-columns:1fr 1fr;gap:10px}.persona{background:var(--panel2);border:1px solid var(--line);padding:14px;border-radius:15px;color:var(--txt);text-align:left}.persona.selected{border-color:var(--cyan);box-shadow:0 0 0 1px #62e7f433}.persona b{display:block;margin-bottom:5px}.persona small{color:var(--muted)}
+footer{text-align:center;color:#69748d;font-size:11px;padding:18px 0 0}
+@media(min-width:600px){.hero{padding-top:42px}.orb-wrap{height:245px}.orb{width:180px;height:180px}}
+</style></head>
+<body><main class="app">
+<header><div class="brand">ST<span>O</span>NIC</div><div class="status">● COMPANION ONLINE</div></header>
+<section class="hero"><div class="eyebrow">YOUR PERSONAL AI COMPANION</div><div class="orb-wrap"><div class="orb" aria-label="Animated AI orb"></div></div><h1 id="hello">Hello, there.</h1><p class="sub" id="personaLabel">I'm here whenever you need me.</p></section>
+<nav class="tabs"><button class="tab active" data-tab="chat">Chat</button><button class="tab" data-tab="persona">Character</button><button class="tab" data-tab="memory">Memory</button></nav>
+<section class="section active" id="chat"><div class="panel"><h2>CONVERSATION</h2><div class="messages" id="messages"><div class="msg">Hi! I'm Stonic. This is your first preview. Connect an AI service to enable intelligent replies.</div></div><div class="composer"><input id="prompt" placeholder="Message Stonic…" autocomplete="off"><button class="btn" id="send">Send</button></div><div class="actions"><button class="action" id="voice">🎙 Speak</button><button class="action" id="speak">🔊 Read reply</button></div></div></section>
+<section class="section" id="persona"><div class="panel"><h2>CHOOSE YOUR COMPANION</h2><div class="personas"><button class="persona selected" data-name="Nova"><b>✦ Nova</b><small>Warm, friendly, curious</small></button><button class="persona" data-name="Orion"><b>◈ Orion</b><small>Calm, thoughtful, focused</small></button><button class="persona" data-name="Aria"><b>❋ Aria</b><small>Creative and supportive</small></button><button class="persona" data-name="Atlas"><b>⬡ Atlas</b><small>Practical and confident</small></button></div></div></section>
+<section class="section" id="memory"><div class="panel"><h2>YOUR MEMORY</h2><p class="hint">This starter keeps a small local note on this device. It is not cloud-synced and does not yet learn automatically.</p><textarea id="memoryText" rows="5" placeholder="Add something you want Stonic to remember…" style="width:100%;background:#080d18;color:white;border:1px solid var(--line);border-radius:12px;padding:12px;resize:vertical"></textarea><button class="btn" id="saveMemory" style="padding:13px;margin-top:10px">Save memory on this phone</button><p class="hint" id="saved"></p></div></section>
+<footer>STONIC PREVIEW • Your conversations stay on this device in this demo.</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), messages=$('#messages');
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));}));
+function add(text,who='bot'){const d=document.createElement('div');d.className='msg '+(who==='me'?'me':'');d.textContent=text;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;}
+function send(){const v=$('#prompt').value.trim();if(!v)return;add(v,'me');$('#prompt').value='';add("I'm the Stonic preview, so I can show the interface but I don't have an AI service connected yet. In the next setup step, we'll connect a free-tier AI provider.");}
+$('#send').onclick=send;$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+document.querySelectorAll('.persona').forEach(b=>b.onclick=()=>{document.querySelectorAll('.persona').forEach(x=>x.classList.toggle('selected',x===b));$('#personaLabel').textContent='Your companion: '+b.dataset.name;$('#hello').textContent='Hello, friend.';});
+$('#saveMemory').onclick=()=>{localStorage.setItem('stonic-memory',$('#memoryText').value);$('#saved').textContent='Saved on this device.';};
+$('#memoryText').value=localStorage.getItem('stonic-memory')||'';
+$('#voice').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add('Speech recognition is not supported in this browser. Try Chrome.');return;}const r=new SR();r.lang='en-US';r.onresult=e=>{$('#prompt').value=e.results[0][0].transcript;send();};r.onerror=()=>add('Microphone access or speech recognition was unavailable.');r.start();};
+$('#speak').onclick=()=>{const last=[...messages.querySelectorAll('.msg:not(.me)')].at(-1);if(last&&'speechSynthesis'in window)speechSynthesis.speak(new SpeechSynthesisUtterance(last.textContent));};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>

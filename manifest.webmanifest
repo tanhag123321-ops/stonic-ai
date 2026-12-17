@@ -1,0 +1,1 @@
+{"name":"Stonic AI Companion","short_name":"Stonic","start_url":"./","scope":"./","display":"standalone","background_color":"#080a12","theme_color":"#090b14","description":"Your personal AI companion","icons":[{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
