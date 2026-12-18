@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private static final int REQUEST_VOICE = 42;
     private TextToSpeech speech;
     private String persona = "female";
+    private int agentSteps = 0;
+    private String activeAgentTask = "";
     private static final String API = "https://stonic-ai-server1.tanhag123321.workers.dev";
 
     @Override public void onCreate(Bundle state) {
@@ -435,44 +437,90 @@ public class MainActivity extends Activity {
     private String enc(String value) { try { return URLEncoder.encode(value, "UTF-8"); } catch (Exception e) { return value; } }
 
     private void askAI(String message, boolean draft) {
-        say("Stonic is thinking...");
+        boolean continuing = "__continue__".equals(message);
+        if (!continuing) {
+            agentSteps = 0;
+            activeAgentTask = message;
+        }
+        if (agentSteps >= 12) {
+            say("I stopped after 12 steps to keep control safe. Tell me to continue if needed.");
+            return;
+        }
+        agentSteps++;
+        say(continuing ? "Stonic is checking the next step..." : "Stonic is thinking...");
         new Thread(() -> {
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(API).openConnection(); c.setRequestMethod("POST");
-                c.setConnectTimeout(20000); c.setReadTimeout(30000); c.setDoOutput(true);
+                c = (HttpURLConnection) new URL(API).openConnection();
+                c.setRequestMethod("POST");
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(30000);
+                c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 String history = getSharedPreferences("stonic_memory", MODE_PRIVATE).getString("conversation_history", "");
-                String contextualMessage = "You are Stonic, a helpful Android assistant. Use a " + persona +
-                    " personality and keep answers practical.\n" +
+                String screen = StonicAccessibilityService.getActiveScreenText();
+                String contextualMessage = "You are Stonic, a practical Android assistant.\n" +
                     (history.isEmpty() ? "" : "Conversation history:\n" + history + "\n") +
-                    "User: " + message;
-                JSONObject body = new JSONObject(); body.put("message", contextualMessage);
-                try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                    "Original user task: " + activeAgentTask + "\n" +
+                    (continuing ? "Continue the original task. Choose the next safe action from the current screen.\n" : "") +
+                    "Current active-screen accessibility snapshot (may be incomplete):\n" + screen;
+                JSONObject body = new JSONObject();
+                body.put("message", contextualMessage);
+                body.put("screen", screen);
+                try (OutputStream os = c.getOutputStream()) {
+                    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
                 BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
-                StringBuilder result = new StringBuilder(); String line;
+                StringBuilder result = new StringBuilder();
+                String line;
                 while ((line = reader.readLine()) != null) result.append(line);
                 JSONObject data = new JSONObject(result.toString());
                 String modelOutput = data.optString("reply", "No reply received.");
                 String reply = modelOutput;
                 JSONObject plannedAction = null;
+                boolean done = true;
+                boolean requiresConfirmation = false;
                 try {
                     JSONObject plan = new JSONObject(modelOutput);
                     reply = plan.optString("reply", "Okay.");
                     plannedAction = plan.optJSONObject("action");
+                    done = plan.optBoolean("done", plannedAction == null);
+                    requiresConfirmation = plan.optBoolean("requires_confirmation", false);
                 } catch (Exception ignored) { }
                 final JSONObject actionToRun = plannedAction;
-                String updatedHistory = history + (history.isEmpty() ? "" : "\n") +
-                    "User: " + message + "\nAssistant: " + reply;
-                if (updatedHistory.length() > 8000) updatedHistory = updatedHistory.substring(updatedHistory.length() - 8000);
-                getSharedPreferences("stonic_memory", MODE_PRIVATE).edit()
-                    .putString("conversation_history", updatedHistory).apply();
-                say((draft ? "Draft: " : "Stonic: ") + reply);
-                if (!draft && actionToRun != null) {
-                    runOnUiThread(() -> executeAIAction(actionToRun));
+                final boolean taskDone = done;
+                final boolean approvalNeeded = requiresConfirmation;
+                final String assistantReply = reply;
+                if (!continuing) {
+                    String updatedHistory = history + (history.isEmpty() ? "" : "\n") +
+                        "User: " + activeAgentTask + "\nAssistant: " + reply;
+                    if (updatedHistory.length() > 8000)
+                        updatedHistory = updatedHistory.substring(updatedHistory.length() - 8000);
+                    getSharedPreferences("stonic_memory", MODE_PRIVATE).edit()
+                        .putString("conversation_history", updatedHistory).apply();
                 }
-            } catch (Exception e) { say("AI connection error. Check your internet and try again."); }
-            finally { if (c != null) c.disconnect(); }
+                if (approvalNeeded) {
+                    say("Stonic: " + assistantReply + " This step needs your confirmation, so I did not perform it.");
+                    return;
+                }
+                if (actionToRun != null) {
+                    runOnUiThread(() -> {
+                        executeAIAction(actionToRun);
+                        if (!taskDone && agentSteps < 12) {
+                            new android.os.Handler(getMainLooper()).postDelayed(
+                                () -> askAI("__continue__", false), 1600);
+                        } else if (taskDone) {
+                            say("Stonic: " + assistantReply);
+                        }
+                    });
+                } else {
+                    say("Stonic: " + assistantReply);
+                }
+            } catch (Exception e) {
+                say("AI connection error. Check your internet and try again.");
+            } finally {
+                if (c != null) c.disconnect();
+            }
         }).start();
     }
 }
