@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
             boolean ok = StonicAccessibilityService.clickVisibleText(label);
             say(ok ? "Clicked: " + label : "I couldn't find that text. Enable Stonic phone control and keep the target app open."); return;
         }
-        if (s.startsWith("write ") || s.startsWith("draft ") || s.startsWith("reply ")) { askAI(raw, true); return; }
+        if (s.startsWith("write ") || s.startsWith("draft ") || s.startsWith("reply ")) { askAI(raw, false); return; }
         askAI(raw, false);
     }
 
