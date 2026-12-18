@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         log = new TextView(this); log.setTextColor(0xFFE8EEFF); log.setTextSize(15);
         log.setPadding(12, 18, 12, 18);
-        log.setText("Stonic is ready. Try: Open WhatsApp, Write WhatsApp: Hello, Search Chrome for jobs, Open a file, or Click Settings.\\n");
+        log.setText("Stonic is ready. Your conversations are saved on this phone. Try: ask me anything, Open WhatsApp, Search Chrome for jobs, or Click Settings.\n");
         scroll.addView(log);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1);
         scrollParams.setMargins(0, 14, 0, 14); page.addView(scroll, scrollParams);
@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
         setContentView(page);
     }
 
-    private void say(String text) { runOnUiThread(() -> log.append("\\n" + text + "\\n")); }
+    private void say(String text) { runOnUiThread(() -> log.append("\n" + text + "\n")); }
 
     private void handleCommand(String raw) {
         if (raw.isEmpty()) return;
@@ -240,13 +240,23 @@ public class MainActivity extends Activity {
                 c = (HttpURLConnection) new URL(API).openConnection(); c.setRequestMethod("POST");
                 c.setConnectTimeout(20000); c.setReadTimeout(30000); c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                JSONObject body = new JSONObject(); body.put("message", message);
+                String history = getSharedPreferences("stonic_memory", MODE_PRIVATE).getString("conversation_history", "");
+                String contextualMessage = history.isEmpty() ? message :
+                    "Use this conversation history to remember context and answer naturally.\\n" +
+                    history + "\\nUser: " + message;
+                JSONObject body = new JSONObject(); body.put("message", contextualMessage);
                 try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
                 BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
                 StringBuilder result = new StringBuilder(); String line;
                 while ((line = reader.readLine()) != null) result.append(line);
                 JSONObject data = new JSONObject(result.toString());
-                say((draft ? "Draft: " : "Stonic: ") + data.optString("reply", "No reply received."));
+                String reply = data.optString("reply", "No reply received.");
+                String updatedHistory = history + (history.isEmpty() ? "" : "\\n") +
+                    "User: " + message + "\\nAssistant: " + reply;
+                if (updatedHistory.length() > 8000) updatedHistory = updatedHistory.substring(updatedHistory.length() - 8000);
+                getSharedPreferences("stonic_memory", MODE_PRIVATE).edit()
+                    .putString("conversation_history", updatedHistory).apply();
+                say((draft ? "Draft: " : "Stonic: ") + reply);
             } catch (Exception e) { say("AI connection error. Check your internet and try again."); }
             finally { if (c != null) c.disconnect(); }
         }).start();
