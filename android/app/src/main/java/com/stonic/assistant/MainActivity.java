@@ -202,6 +202,19 @@ public class MainActivity extends Activity {
             say(ok ? "Typed the text. I did not send it." : "No active text field found. Use 'Write WhatsApp: your message' to prepare a WhatsApp draft.");
             return;
         }
+        if (s.equals("go back") || s.equals("back")) {
+            say(StonicAccessibilityService.goBack() ? "Going back." : "Phone control is not enabled.");
+            return;
+        }
+        if (s.equals("go home") || s.equals("home screen")) {
+            say(StonicAccessibilityService.goHome() ? "Going to Home." : "Phone control is not enabled.");
+            return;
+        }
+        if (s.equals("scroll down") || s.equals("scroll up")) {
+            boolean ok = StonicAccessibilityService.scroll(s.equals("scroll down"));
+            say(ok ? "Scrolled " + (s.equals("scroll down") ? "down." : "up.") : "No scrollable area found.");
+            return;
+        }
         if (s.startsWith("click ")) {
             String label = raw.substring(6).trim();
             boolean ok = StonicAccessibilityService.clickVisibleText(label);
