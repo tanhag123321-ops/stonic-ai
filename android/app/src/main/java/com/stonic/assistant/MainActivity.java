@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         log = new TextView(this); log.setTextColor(0xFFE8EEFF); log.setTextSize(15);
         log.setPadding(12, 18, 12, 18);
-        log.setText("Stonic is ready. Your conversations are saved on this phone. Try: ask me anything, Open WhatsApp, Search Chrome for jobs, or Click Settings.\n");
+        log.setText("Stonic is ready. Your conversations are saved on this phone. Try: “Send message to Ali: Hello”, “Open WhatsApp”, “Search Chrome for jobs”, “Type hello”, or “Full control”.\n");
         scroll.addView(log);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1);
         scrollParams.setMargins(0, 14, 0, 14); page.addView(scroll, scrollParams);
@@ -169,10 +169,22 @@ public class MainActivity extends Activity {
         if (raw.isEmpty()) return;
         say("You: " + raw);
         String s = raw.toLowerCase();
-        if (s.startsWith("message ") || s.startsWith("whatsapp ")) {
+        // Natural voice commands for sending a prepared WhatsApp message.
+        if (s.startsWith("message ") || s.startsWith("whatsapp ") ||
+            s.startsWith("send message to ") || s.startsWith("write message to ") ||
+            s.startsWith("open whatsapp and write to ")) {
             int colon = raw.indexOf(':');
             if (colon > 0) {
-                String contact = raw.substring(raw.indexOf(' ') + 1, colon).trim();
+                String header = raw.substring(0, colon).trim();
+                String contact;
+                if (header.toLowerCase(Locale.ROOT).startsWith("send message to "))
+                    contact = header.substring("send message to ".length()).trim();
+                else if (header.toLowerCase(Locale.ROOT).startsWith("write message to "))
+                    contact = header.substring("write message to ".length()).trim();
+                else if (header.toLowerCase(Locale.ROOT).startsWith("open whatsapp and write to "))
+                    contact = header.substring("open whatsapp and write to ".length()).trim();
+                else
+                    contact = header.substring(header.indexOf(' ') + 1).trim();
                 String message = raw.substring(colon + 1).trim();
                 if (!contact.isEmpty() && !message.isEmpty()) {
                     startWhatsAppContactMessage(contact, message);
@@ -189,6 +201,15 @@ public class MainActivity extends Activity {
                 .putString("pending_whatsapp_draft", draft).apply();
             if (!openApp("whatsapp")) say("Could not open WhatsApp.");
             say("Draft saved. In WhatsApp, open the chat and tap the message box. Stonic will type it there. You must press Send yourself.");
+            return;
+        }
+        if (s.equals("full control") || s.equals("take full control") ||
+            s.equals("control my phone") || s.equals("full control yourself")) {
+            if (StonicAccessibilityService.isEnabled()) {
+                say("Phone control is active. Tell me: open WhatsApp, send message to a contact: your message, search Chrome for something, click a visible button, type text, scroll down, go back, or open a file. I will ask you to send messages yourself.");
+            } else {
+                say("To control apps, first tap Enable phone control and turn on Stonic phone control in Android Accessibility settings.");
+            }
             return;
         }
         if (s.startsWith("open ")) {
