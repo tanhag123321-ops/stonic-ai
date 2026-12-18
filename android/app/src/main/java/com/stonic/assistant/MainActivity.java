@@ -15,6 +15,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.speech.tts.TextToSpeech;
+import android.speech.RecognizerIntent;
+import java.util.Locale;
+import java.util.ArrayList;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -30,6 +36,9 @@ public class MainActivity extends Activity {
     private String pendingContactName;
     private String pendingContactMessage;
     private static final int REQUEST_CONTACTS = 41;
+    private static final int REQUEST_VOICE = 42;
+    private TextToSpeech speech;
+    private String persona = "female";
     private static final String API = "https://stonic-ai-server1.tanhag123321.workers.dev";
 
     @Override public void onCreate(Bundle state) {
@@ -46,6 +55,20 @@ public class MainActivity extends Activity {
         intro.setText("Your Android AI assistant"); intro.setTextColor(0xFFE8EEFF);
         intro.setTextSize(16); intro.setGravity(Gravity.CENTER);
         page.addView(intro, new LinearLayout.LayoutParams(-1, 42));
+        TextView orb = new TextView(this);
+        orb.setText("✦"); orb.setTextSize(64); orb.setTextColor(0xFF62E7F4);
+        orb.setGravity(Gravity.CENTER); page.addView(orb, new LinearLayout.LayoutParams(-1, 112));
+        ObjectAnimator pulse = ObjectAnimator.ofFloat(orb, "alpha", 0.55f, 1f);
+        pulse.setDuration(1200); pulse.setRepeatMode(ValueAnimator.REVERSE);
+        pulse.setRepeatCount(ValueAnimator.INFINITE); pulse.start();
+        Button personaButton = new Button(this);
+        personaButton.setText("Voice: Female  •  Tap to change");
+        page.addView(personaButton);
+        personaButton.setOnClickListener(v -> {
+            persona = persona.equals("female") ? "male" : "female";
+            personaButton.setText("Voice: " + (persona.equals("female") ? "Female" : "Male") + "  •  Tap to change");
+            if (speech != null) selectSpeechVoice();
+        });
         Button permission = new Button(this);
         permission.setText("Enable phone control");
         page.addView(permission);
@@ -60,12 +83,74 @@ public class MainActivity extends Activity {
         command = new EditText(this); command.setSingleLine(true);
         command.setHint("Tell Stonic what to do..."); command.setTextColor(0xFFFFFFFF);
         command.setHintTextColor(0xFF9BA6C0); page.addView(command);
-        Button run = new Button(this); run.setText("Run command"); page.addView(run);
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button voice = new Button(this); voice.setText("Speak");
+        Button run = new Button(this); run.setText("Run command");
+        actions.addView(voice, new LinearLayout.LayoutParams(0, -2, 1));
+        actions.addView(run, new LinearLayout.LayoutParams(0, -2, 1));
+        page.addView(actions);
+        voice.setOnClickListener(v -> startVoiceInput());
         run.setOnClickListener(v -> handleCommand(command.getText().toString().trim()));
+        speech = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) selectSpeechVoice();
+        });
         setContentView(page);
     }
 
-    private void say(String text) { runOnUiThread(() -> log.append("\n" + text + "\n")); }
+    private void say(String text) {
+        runOnUiThread(() -> {
+            log.append("\n" + text + "\n");
+            if (text.startsWith("Stonic: ") && speech != null) {
+                speech.speak(text.substring(7), TextToSpeech.QUEUE_FLUSH, null, "stonic-reply");
+            }
+        });
+    }
+
+    private void selectSpeechVoice() {
+        if (speech == null) return;
+        speech.setLanguage(Locale.getDefault());
+        for (android.speech.tts.Voice voice : speech.getVoices()) {
+            String n = voice.getName().toLowerCase(Locale.ROOT);
+            if (persona.equals("female") && (n.contains("female") || n.contains("woman"))) {
+                speech.setVoice(voice); return;
+            }
+            if (persona.equals("male") && (n.contains("male") || n.contains("man"))) {
+                speech.setVoice(voice); return;
+            }
+        }
+    }
+
+    private void startVoiceInput() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQUEST_VOICE);
+            return;
+        }
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Stonic");
+            startActivityForResult(intent, REQUEST_VOICE);
+        } catch (Exception e) {
+            say("Voice input is not available on this phone.");
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_VOICE && resultCode == RESULT_OK && data != null) {
+            ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                command.setText(matches.get(0));
+                handleCommand(matches.get(0));
+            }
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (speech != null) { speech.stop(); speech.shutdown(); }
+        super.onDestroy();
+    }
 
     private void handleCommand(String raw) {
         if (raw.isEmpty()) return;
@@ -241,9 +326,10 @@ public class MainActivity extends Activity {
                 c.setConnectTimeout(20000); c.setReadTimeout(30000); c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 String history = getSharedPreferences("stonic_memory", MODE_PRIVATE).getString("conversation_history", "");
-                String contextualMessage = history.isEmpty() ? message :
-                    "Use this conversation history to remember context and answer naturally.\\n" +
-                    history + "\\nUser: " + message;
+                String contextualMessage = "You are Stonic, a helpful Android assistant. Use a " + persona +
+                    " personality and keep answers practical.\n" +
+                    (history.isEmpty() ? "" : "Conversation history:\n" + history + "\n") +
+                    "User: " + message;
                 JSONObject body = new JSONObject(); body.put("message", contextualMessage);
                 try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
                 BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
@@ -251,8 +337,8 @@ public class MainActivity extends Activity {
                 while ((line = reader.readLine()) != null) result.append(line);
                 JSONObject data = new JSONObject(result.toString());
                 String reply = data.optString("reply", "No reply received.");
-                String updatedHistory = history + (history.isEmpty() ? "" : "\\n") +
-                    "User: " + message + "\\nAssistant: " + reply;
+                String updatedHistory = history + (history.isEmpty() ? "" : "\n") +
+                    "User: " + message + "\nAssistant: " + reply;
                 if (updatedHistory.length() > 8000) updatedHistory = updatedHistory.substring(updatedHistory.length() - 8000);
                 getSharedPreferences("stonic_memory", MODE_PRIVATE).edit()
                     .putString("conversation_history", updatedHistory).apply();
