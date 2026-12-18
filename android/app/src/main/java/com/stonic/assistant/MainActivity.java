@@ -113,6 +113,13 @@ public class MainActivity extends Activity {
             if (q.isEmpty()) q = "jobs near me";
             openUrl("https://www.google.com/search?q=" + enc(q + " jobs")); return;
         }
+        if (s.startsWith("type ")) {
+            String text = raw.substring(5);
+            boolean ok = StonicAccessibilityService.typeIntoFocusedField(text);
+            say(ok ? "Typed the text. I did not send it." :
+                "I couldn't find an active text field. Open the chat, tap its message box, then try Type your message.");
+            return;
+        }
         if (s.startsWith("click ")) {
             String label = raw.substring(6).trim();
             boolean ok = StonicAccessibilityService.clickVisibleText(label);
