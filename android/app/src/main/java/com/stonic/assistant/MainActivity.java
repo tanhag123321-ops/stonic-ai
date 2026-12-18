@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private String persona = "female";
     private int agentSteps = 0;
     private String activeAgentTask = "";
+    private JSONObject pendingApprovalAction = null;
     private static final String API = "https://stonic-ai-server1.tanhag123321.workers.dev";
 
     @Override public void onCreate(Bundle state) {
@@ -170,7 +171,20 @@ public class MainActivity extends Activity {
     private void handleCommand(String raw) {
         if (raw.isEmpty()) return;
         say("You: " + raw);
-        String s = raw.toLowerCase();
+        String s = raw.toLowerCase(Locale.ROOT).trim();
+        if (s.equals("confirm") || s.equals("yes, do it") || s.equals("approve")) {
+            if (pendingApprovalAction == null) { say("There is no action waiting for approval."); return; }
+            JSONObject approved = pendingApprovalAction;
+            pendingApprovalAction = null;
+            say("Stonic: Proceeding with the action you approved.");
+            executeAIAction(approved);
+            return;
+        }
+        if (s.equals("cancel") || s.equals("no, cancel")) {
+            pendingApprovalAction = null;
+            say("Stonic: Cancelled. I did not perform the action.");
+            return;
+        }
         // Natural voice commands for sending a prepared WhatsApp message.
         if (s.startsWith("message ") || s.startsWith("whatsapp ") ||
             s.startsWith("send message to ") || s.startsWith("write message to ") ||
@@ -502,7 +516,10 @@ public class MainActivity extends Activity {
                         .putString("conversation_history", updatedHistory).apply();
                 }
                 if (approvalNeeded) {
-                    say("Stonic: " + assistantReply + " This step needs your confirmation, so I did not perform it.");
+                    pendingApprovalAction = actionToRun;
+                    say("Stonic: " + assistantReply + (actionToRun == null
+                        ? " Please review this step before continuing."
+                        : " Say CONFIRM to perform this prepared step, or CANCEL to stop."));
                     return;
                 }
                 if (actionToRun != null) {
