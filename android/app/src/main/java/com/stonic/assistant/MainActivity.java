@@ -230,6 +230,12 @@ public class MainActivity extends Activity {
             } else {
                 say("Contacts permission was not allowed. Stonic cannot search your contacts.");
             }
+        } else if (requestCode == REQUEST_VOICE) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startVoiceInput();
+            } else {
+                say("Microphone permission was not allowed. You can still type commands.");
+            }
         }
     }
 
