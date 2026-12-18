@@ -267,6 +267,7 @@ public class MainActivity extends Activity {
         switch (type) {
             case "open_app": if (!openApp(target)) say("I couldn't find the app " + target + "."); break;
             case "search_web": if (!text.isEmpty()) openUrl("https://www.google.com/search?q=" + enc(text)); break;
+            case "open_url": openSafeUrl(text.isEmpty() ? target : text); break;
             case "youtube_search":
                 if (!text.isEmpty()) openYouTubeSearch(text, false);
                 else say("Tell me what to search for on YouTube.");
@@ -412,6 +413,21 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {
             say("Couldn't open YouTube. Check that the YouTube app is installed.");
+        }
+    }
+
+    private void openSafeUrl(String value) {
+        try {
+            Uri uri = Uri.parse(value.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null ||
+                uri.getUserInfo() != null) {
+                say("For safety, Stonic can only open a valid HTTPS link.");
+                return;
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            say("Opening the link.");
+        } catch (Exception e) {
+            say("I could not open that link.");
         }
     }
 
