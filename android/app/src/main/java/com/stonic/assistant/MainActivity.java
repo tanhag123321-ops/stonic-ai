@@ -258,6 +258,26 @@ public class MainActivity extends Activity {
         askAI(raw, false);
     }
 
+
+    private void executeAIAction(JSONObject action) {
+        if (action == null) return;
+        String type = action.optString("type", "");
+        String target = action.optString("target", "");
+        String text = action.optString("text", "");
+        switch (type) {
+            case "open_app": if (!openApp(target)) say("I couldn't find the app " + target + "."); break;
+            case "search_web": if (!text.isEmpty()) openUrl("https://www.google.com/search?q=" + enc(text)); break;
+            case "type_text": say(StonicAccessibilityService.typeIntoFocusedField(text) ? "Text entered. I did not send it." : "No active text box found. Open the target app and tap its text box first."); break;
+            case "click_text": say(StonicAccessibilityService.clickVisibleText(target) ? "Tapped " + target + "." : "I couldn't find that visible control. Keep the target screen open."); break;
+            case "scroll": boolean down = target.equalsIgnoreCase("down"); say(StonicAccessibilityService.scroll(down) ? "Scrolled " + target + "." : "No scrollable area found."); break;
+            case "back": say(StonicAccessibilityService.goBack() ? "Going back." : "Phone control is not enabled."); break;
+            case "home": say(StonicAccessibilityService.goHome() ? "Going to Home." : "Phone control is not enabled."); break;
+            case "open_files": Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT); picker.setType("*/*"); picker.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(picker, 20); break;
+            case "whatsapp_draft": if (!target.isEmpty() && !text.isEmpty()) startWhatsAppContactMessage(target, text); else say("Tell me the contact and the message you want drafted."); break;
+            default: say("I understood your request, but this action is not supported yet."); break;
+        }
+    }
+
     private void startWhatsAppContactMessage(String contact, String message) {
         pendingContactName = contact;
         pendingContactMessage = message;
@@ -389,13 +409,24 @@ public class MainActivity extends Activity {
                 StringBuilder result = new StringBuilder(); String line;
                 while ((line = reader.readLine()) != null) result.append(line);
                 JSONObject data = new JSONObject(result.toString());
-                String reply = data.optString("reply", "No reply received.");
+                String modelOutput = data.optString("reply", "No reply received.");
+                String reply = modelOutput;
+                JSONObject plannedAction = null;
+                try {
+                    JSONObject plan = new JSONObject(modelOutput);
+                    reply = plan.optString("reply", "Okay.");
+                    plannedAction = plan.optJSONObject("action");
+                } catch (Exception ignored) { }
+                final JSONObject actionToRun = plannedAction;
                 String updatedHistory = history + (history.isEmpty() ? "" : "\n") +
                     "User: " + message + "\nAssistant: " + reply;
                 if (updatedHistory.length() > 8000) updatedHistory = updatedHistory.substring(updatedHistory.length() - 8000);
                 getSharedPreferences("stonic_memory", MODE_PRIVATE).edit()
                     .putString("conversation_history", updatedHistory).apply();
                 say((draft ? "Draft: " : "Stonic: ") + reply);
+                if (!draft && actionToRun != null) {
+                    runOnUiThread(() -> executeAIAction(actionToRun));
+                }
             } catch (Exception e) { say("AI connection error. Check your internet and try again."); }
             finally { if (c != null) c.disconnect(); }
         }).start();
