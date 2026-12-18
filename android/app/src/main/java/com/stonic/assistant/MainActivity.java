@@ -267,6 +267,14 @@ public class MainActivity extends Activity {
         switch (type) {
             case "open_app": if (!openApp(target)) say("I couldn't find the app " + target + "."); break;
             case "search_web": if (!text.isEmpty()) openUrl("https://www.google.com/search?q=" + enc(text)); break;
+            case "youtube_search":
+                if (!text.isEmpty()) openYouTubeSearch(text, false);
+                else say("Tell me what to search for on YouTube.");
+                break;
+            case "youtube_play":
+                if (!text.isEmpty()) openYouTubeSearch(text, true);
+                else say("Tell me which song or video to play.");
+                break;
             case "type_text": say(StonicAccessibilityService.typeIntoFocusedField(text) ? "Text entered. I did not send it." : "No active text box found. Open the target app and tap its text box first."); break;
             case "click_text": say(StonicAccessibilityService.clickVisibleText(target) ? "Tapped " + target + "." : "I couldn't find that visible control. Keep the target screen open."); break;
             case "scroll": boolean down = target.equalsIgnoreCase("down"); say(StonicAccessibilityService.scroll(down) ? "Scrolled " + target + "." : "No scrollable area found."); break;
@@ -387,6 +395,26 @@ public class MainActivity extends Activity {
             return false;
         }
     }
+    private void openYouTubeSearch(String query, boolean playFirstMatch) {
+        try {
+            String url = "https://www.youtube.com/results?search_query=" + enc(query);
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.setPackage("com.google.android.youtube");
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            say(playFirstMatch ? "Searching YouTube for " + query + ". I will try to open the matching result." :
+                "Searching YouTube for " + query + ".");
+            if (playFirstMatch) {
+                new android.os.Handler(getMainLooper()).postDelayed(() -> {
+                    boolean clicked = StonicAccessibilityService.clickVisibleText(query);
+                    if (!clicked) say("Search results are open. Tap the matching song or video to play it.");
+                }, 3500);
+            }
+        } catch (Exception e) {
+            say("Couldn't open YouTube. Check that the YouTube app is installed.");
+        }
+    }
+
     private void openUrl(String url) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { say("Couldn't open the link."); } }
     private String enc(String value) { try { return URLEncoder.encode(value, "UTF-8"); } catch (Exception e) { return value; } }
 
