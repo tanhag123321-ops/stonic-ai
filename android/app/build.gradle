@@ -7,7 +7,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.stonic.assistant'
+        applicationId 'com.stonic.assistant.mobile'
         minSdk 23
         targetSdk 28
         versionCode 1
