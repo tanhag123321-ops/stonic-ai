@@ -8,27 +8,56 @@ import java.util.List;
 
 public class StonicAccessibilityService extends AccessibilityService {
     private static StonicAccessibilityService instance;
-    @Override public void onServiceConnected() { super.onServiceConnected(); instance = this; }
+
+    @Override public void onServiceConnected() {
+        super.onServiceConnected();
+        instance = this;
+    }
+
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || !"com.whatsapp".contentEquals(String.valueOf(event.getPackageName()))) return;
-        String pending = getSharedPreferences("stonic_drafts", MODE_PRIVATE).getString("pending_whatsapp_draft", null);
+        if (event == null || event.getPackageName() == null ||
+            !"com.whatsapp".contentEquals(event.getPackageName())) return;
+
+        String pending = getSharedPreferences("stonic_drafts", MODE_PRIVATE)
+            .getString("pending_whatsapp_draft", null);
         if (pending == null || pending.isEmpty()) return;
-        AccessibilityNodeInfo target = event.getSource();
-        if (target == null || !target.isEditable() || !target.isFocused()) {
-            AccessibilityNodeInfo root = getRootInActiveWindow();
-            if (root != null) target = findFocusedEditable(root);
+
+        AccessibilityNodeInfo target = null;
+        AccessibilityNodeInfo source = event.getSource();
+
+        // Prefer the exact WhatsApp field the user just tapped or focused.
+        if (source != null && source.isEditable() && source.isEnabled()) {
+            target = source;
         }
+
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (target == null && root != null) {
+            target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        }
+        if (target == null && root != null) {
+            target = findFocusedEditable(root);
+        }
+
         if (target != null && target.isEditable() && target.isEnabled()) {
             Bundle args = new Bundle();
-            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pending);
-            if (target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                getSharedPreferences("stonic_drafts", MODE_PRIVATE).edit().remove("pending_whatsapp_draft").apply();
+            args.putCharSequence(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pending);
+            boolean success = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            if (success) {
+                getSharedPreferences("stonic_drafts", MODE_PRIVATE).edit()
+                    .remove("pending_whatsapp_draft").apply();
             }
         }
     }
+
     @Override public void onInterrupt() { }
-    @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+    @Override public void onDestroy() {
+        if (instance == this) instance = null;
+        super.onDestroy();
+    }
+
     public static boolean isEnabled() { return instance != null; }
+
     public static boolean typeIntoFocusedField(String text) {
         if (instance == null || text == null) return false;
         AccessibilityNodeInfo root = instance.getRootInActiveWindow();
@@ -40,15 +69,17 @@ public class StonicAccessibilityService extends AccessibilityService {
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
     }
+
     private static AccessibilityNodeInfo findFocusedEditable(AccessibilityNodeInfo node) {
         if (node == null) return null;
-        if (node.isEditable() && node.isFocused() && node.isEnabled()) return node;
+        if (node.isEditable() && node.isEnabled() && node.isFocused()) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo found = findFocusedEditable(node.getChild(i));
             if (found != null) return found;
         }
         return null;
     }
+
     private static AccessibilityNodeInfo findEditableNode(AccessibilityNodeInfo node) {
         if (node == null) return null;
         if (node.isEditable() && node.isEnabled()) return node;
@@ -58,6 +89,7 @@ public class StonicAccessibilityService extends AccessibilityService {
         }
         return null;
     }
+
     public static boolean clickVisibleText(String text) {
         if (instance == null || text == null || text.trim().isEmpty()) return false;
         AccessibilityNodeInfo root = instance.getRootInActiveWindow();
@@ -67,7 +99,8 @@ public class StonicAccessibilityService extends AccessibilityService {
         for (AccessibilityNodeInfo node : nodes) {
             AccessibilityNodeInfo current = node;
             while (current != null) {
-                if (current.isClickable() && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                if (current.isClickable() &&
+                    current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
                 current = current.getParent();
             }
         }
