@@ -90,6 +90,32 @@ public class StonicAccessibilityService extends AccessibilityService {
         return null;
     }
 
+    public static boolean goBack() {
+        return instance != null && instance.performGlobalAction(GLOBAL_ACTION_BACK);
+    }
+
+    public static boolean goHome() {
+        return instance != null && instance.performGlobalAction(GLOBAL_ACTION_HOME);
+    }
+
+    public static boolean scroll(boolean down) {
+        if (instance == null) return false;
+        AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+        if (root == null) return false;
+        return scrollNode(root, down);
+    }
+
+    private static boolean scrollNode(AccessibilityNodeInfo node, boolean down) {
+        if (node == null) return false;
+        int action = down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD :
+                AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
+        if (node.isScrollable() && node.performAction(action)) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (scrollNode(node.getChild(i), down)) return true;
+        }
+        return false;
+    }
+
     public static boolean clickVisibleText(String text) {
         if (instance == null || text == null || text.trim().isEmpty()) return false;
         AccessibilityNodeInfo root = instance.getRootInActiveWindow();
