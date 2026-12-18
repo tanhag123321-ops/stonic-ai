@@ -15,35 +15,25 @@ public class StonicAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getPackageName() == null ||
-            !"com.whatsapp".contentEquals(event.getPackageName())) return;
+        if (event == null) return;
 
+        // Handle a saved WhatsApp draft only when WhatsApp is the active app.
+        if (event.getPackageName() == null ||
+            !"com.whatsapp".contentEquals(event.getPackageName())) return;
         String pending = getSharedPreferences("stonic_drafts", MODE_PRIVATE)
             .getString("pending_whatsapp_draft", null);
         if (pending == null || pending.isEmpty()) return;
 
         AccessibilityNodeInfo target = null;
         AccessibilityNodeInfo source = event.getSource();
-
-        // Prefer the exact WhatsApp field the user just tapped or focused.
-        if (source != null && source.isEditable() && source.isEnabled()) {
-            target = source;
-        }
-
+        if (source != null && source.isEditable() && source.isEnabled()) target = source;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (target == null && root != null) {
-            target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        }
-        if (target == null && root != null) {
-            target = findFocusedEditable(root);
-        }
-
+        if (target == null && root != null) target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (target == null && root != null) target = findFocusedEditable(root);
         if (target != null && target.isEditable() && target.isEnabled()) {
             Bundle args = new Bundle();
-            args.putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pending);
-            boolean success = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-            if (success) {
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, pending);
+            if (target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
                 getSharedPreferences("stonic_drafts", MODE_PRIVATE).edit()
                     .remove("pending_whatsapp_draft").apply();
             }
