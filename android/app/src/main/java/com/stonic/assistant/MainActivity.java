@@ -486,11 +486,23 @@ public class MainActivity extends Activity {
                 try (OutputStream os = c.getOutputStream()) {
                     os.write(body.toString().getBytes(StandardCharsets.UTF_8));
                 }
-                BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+                int httpStatus = c.getResponseCode();
+                java.io.InputStream responseStream = (httpStatus >= 200 && httpStatus < 300)
+                    ? c.getInputStream() : c.getErrorStream();
+                if (responseStream == null) {
+                    throw new java.io.IOException("Server HTTP " + httpStatus + " returned no response.");
+                }
                 StringBuilder result = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) result.append(line);
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(responseStream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) result.append(line);
+                }
                 JSONObject data = new JSONObject(result.toString());
+                if (httpStatus < 200 || httpStatus >= 300) {
+                    String serverMessage = data.optString("reply", data.optString("error", result.toString()));
+                    throw new java.io.IOException("Server HTTP " + httpStatus + ": " + serverMessage);
+                }
                 String modelOutput = data.optString("reply", "No reply received.");
                 String reply = modelOutput;
                 JSONObject plannedAction = null;
@@ -536,7 +548,9 @@ public class MainActivity extends Activity {
                     say("Stonic: " + assistantReply);
                 }
             } catch (Exception e) {
-                say("AI connection error. Check your internet and try again.");
+                String detail = e.getMessage();
+                if (detail == null || detail.trim().isEmpty()) detail = e.getClass().getSimpleName();
+                say("Stonic: Connection problem — " + detail);
             } finally {
                 if (c != null) c.disconnect();
             }
