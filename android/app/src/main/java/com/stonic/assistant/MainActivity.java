@@ -1,6 +1,10 @@
 package com.stonic.assistant;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.ContactsContract;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -23,6 +27,9 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private TextView log;
     private EditText command;
+    private String pendingContactName;
+    private String pendingContactMessage;
+    private static final int REQUEST_CONTACTS = 41;
     private static final String API = "https://stonic-ai-server1.tanhag123321.workers.dev";
 
     @Override public void onCreate(Bundle state) {
@@ -64,6 +71,17 @@ public class MainActivity extends Activity {
         if (raw.isEmpty()) return;
         say("You: " + raw);
         String s = raw.toLowerCase();
+        if (s.startsWith("message ") || s.startsWith("whatsapp ")) {
+            int colon = raw.indexOf(':');
+            if (colon > 0) {
+                String contact = raw.substring(raw.indexOf(' ') + 1, colon).trim();
+                String message = raw.substring(colon + 1).trim();
+                if (!contact.isEmpty() && !message.isEmpty()) {
+                    startWhatsAppContactMessage(contact, message);
+                    return;
+                }
+            }
+        }
         String draft = null;
         if (s.startsWith("write whatsapp:")) draft = raw.substring("write whatsapp:".length()).trim();
         else if (s.startsWith("open whatsapp and write ")) draft = raw.substring("open whatsapp and write ".length()).trim();
@@ -106,6 +124,67 @@ public class MainActivity extends Activity {
         }
         if (s.startsWith("write ") || s.startsWith("draft ") || s.startsWith("reply ")) { askAI(raw, true); return; }
         askAI(raw, false);
+    }
+
+    private void startWhatsAppContactMessage(String contact, String message) {
+        pendingContactName = contact;
+        pendingContactMessage = message;
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQUEST_CONTACTS);
+            say("Please allow Contacts permission, then Stonic will find " + contact + ".");
+            return;
+        }
+        openWhatsAppContact();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CONTACTS) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openWhatsAppContact();
+            } else {
+                say("Contacts permission was not allowed. Stonic cannot search your contacts.");
+            }
+        }
+    }
+
+    private void openWhatsAppContact() {
+        if (pendingContactName == null || pendingContactMessage == null) return;
+        String wanted = pendingContactName;
+        String message = pendingContactMessage;
+        Cursor cursor = null;
+        try {
+            String selection = ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?";
+            cursor = getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER},
+                selection, new String[]{"%" + wanted + "%"},
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
+            if (cursor == null || !cursor.moveToFirst()) {
+                say("I couldn't find " + wanted + " in your phone contacts. Save the contact first, then try again.");
+                return;
+            }
+            String number = cursor.getString(1);
+            String digits = number == null ? "" : number.replaceAll("[^0-9]", "");
+            if (digits.startsWith("00")) digits = digits.substring(2);
+            if (digits.isEmpty()) {
+                say("This contact has no usable phone number.");
+                return;
+            }
+            Intent chat = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://wa.me/" + digits + "?text=" + enc(message)));
+            chat.setPackage("com.whatsapp");
+            chat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(chat);
+            say("Opened WhatsApp chat for " + wanted + " with your message ready. Review it and press Send yourself.");
+        } catch (Exception e) {
+            say("Couldn't open that WhatsApp chat. Check that WhatsApp is installed and the contact has a phone number.");
+        } finally {
+            if (cursor != null) cursor.close();
+            pendingContactName = null;
+            pendingContactMessage = null;
+        }
     }
 
     private boolean openApp(String name) {
