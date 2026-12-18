@@ -138,6 +138,19 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 20 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri file = data.getData();
+            try {
+                Intent view = new Intent(Intent.ACTION_VIEW);
+                view.setDataAndType(file, getContentResolver().getType(file));
+                view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(view);
+                say("Opening selected file.");
+            } catch (Exception e) {
+                say("No app on this phone can open that file type.");
+            }
+            return;
+        }
         if (requestCode == REQUEST_VOICE && resultCode == RESULT_OK && data != null) {
             ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (matches != null && !matches.isEmpty()) {
