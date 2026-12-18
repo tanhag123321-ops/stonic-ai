@@ -3,6 +3,7 @@ package com.stonic.assistant;
 import android.accessibilityservice.AccessibilityService;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityEvent;
+import android.os.Bundle;
 import java.util.List;
 
 public class StonicAccessibilityService extends AccessibilityService {
@@ -14,6 +15,32 @@ public class StonicAccessibilityService extends AccessibilityService {
     @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
 
     public static boolean isEnabled() { return instance != null; }
+
+    public static boolean typeIntoFocusedField(String text) {
+        if (instance == null || text == null) return false;
+        AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+        if (root == null) return false;
+
+        AccessibilityNodeInfo target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (target == null || !target.isEditable()) {
+            target = findEditableNode(root);
+        }
+        if (target == null || !target.isEditable()) return false;
+
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+    }
+
+    private static AccessibilityNodeInfo findEditableNode(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        if (node.isEditable() && node.isEnabled()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findEditableNode(node.getChild(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
 
     public static boolean clickVisibleText(String text) {
         if (instance == null || text == null || text.trim().isEmpty()) return false;
