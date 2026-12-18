@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityEvent;
 import android.os.Bundle;
+import android.graphics.Rect;
 import java.util.List;
 
 public class StonicAccessibilityService extends AccessibilityService {
@@ -47,6 +48,49 @@ public class StonicAccessibilityService extends AccessibilityService {
     }
 
     public static boolean isEnabled() { return instance != null; }
+
+
+    // Returns text and visible control descriptions from the current app screen.
+    public static String getActiveScreenText() {
+        if (instance == null) return "Accessibility service is not connected.";
+        AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+        if (root == null) return "No active screen is available.";
+        StringBuilder out = new StringBuilder();
+        appendNodeText(root, out, 0);
+        String value = out.toString();
+        return value.length() > 12000 ? value.substring(0, 12000) : value;
+    }
+
+    private static void appendNodeText(AccessibilityNodeInfo node, StringBuilder out, int depth) {
+        if (node == null || depth > 35 || out.length() > 12000) return;
+        CharSequence t = node.getText();
+        CharSequence d = node.getContentDescription();
+        boolean useful = (t != null && t.length() > 0) || (d != null && d.length() > 0)
+            || node.isClickable() || node.isEditable() || node.isScrollable();
+        if (useful) {
+            Rect bounds = new Rect();
+            node.getBoundsInScreen(bounds);
+            out.append("[")
+                .append(node.isClickable() ? "clickable " : "")
+                .append(node.isEditable() ? "editable " : "")
+                .append(node.isScrollable() ? "scrollable " : "")
+                .append(bounds.flattenToString()).append("] ");
+            if (t != null) out.append(t);
+            if (d != null && (t == null || !d.toString().contentEquals(t))) out.append(" ").append(d);
+            out.append("\\n");
+        }
+        for (int i = 0; i < node.getChildCount(); i++) appendNodeText(node.getChild(i), out, depth + 1);
+    }
+
+    public static boolean tapScreenPoint(float x, float y) {
+        if (instance == null || android.os.Build.VERSION.SDK_INT < 24) return false;
+        android.accessibilityservice.GestureDescription.Builder builder =
+            new android.accessibilityservice.GestureDescription.Builder();
+        android.graphics.Path path = new android.graphics.Path();
+        path.moveTo(x, y);
+        builder.addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 80));
+        return instance.dispatchGesture(builder.build(), null, null);
+    }
 
     public static boolean typeIntoFocusedField(String text) {
         if (instance == null || text == null) return false;
