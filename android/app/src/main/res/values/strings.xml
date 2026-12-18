@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Stonic</string>
+    <string name="accessibility_description">Allows Stonic to find and click visible controls when you explicitly ask it to.</string>
+</resources>
