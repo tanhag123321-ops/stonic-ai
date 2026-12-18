@@ -215,6 +215,8 @@ public class MainActivity extends Activity {
             return;
         }
         if (s.startsWith("open ")) {
+            // Route compound natural-language instructions to the screen-aware agent.
+            if (s.contains(" and ") || s.contains(" then ")) { askAI(raw, false); return; }
             String target = raw.substring(5).trim();
             if (target.equalsIgnoreCase("file") || target.equalsIgnoreCase("a file") || target.equalsIgnoreCase("files")) {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("*/*");
