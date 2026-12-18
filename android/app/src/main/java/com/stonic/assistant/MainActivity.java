@@ -109,17 +109,46 @@ public class MainActivity extends Activity {
     }
 
     private boolean openApp(String name) {
-        String n = name.toLowerCase(); String pkg = null;
+        String n = name.toLowerCase().trim(); String pkg = null;
         if (n.contains("whatsapp")) pkg = "com.whatsapp";
         else if (n.contains("chrome")) pkg = "com.android.chrome";
         else if (n.contains("youtube")) pkg = "com.google.android.youtube";
         else if (n.contains("gmail")) pkg = "com.google.android.gm";
         else if (n.contains("maps")) pkg = "com.google.android.apps.maps";
         else if (n.contains("settings")) { startActivity(new Intent(Settings.ACTION_SETTINGS)); say("Opening Settings."); return true; }
-        if (pkg == null) return false;
-        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-        if (launch == null) { say(name + " is not installed."); return true; }
-        startActivity(launch); say("Opening " + name + "."); return true;
+
+        Intent launch = pkg == null ? null : getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) {
+            // Find an installed app by its launcher name (e.g. Facebook, TikTok).
+            Intent launcherIntent = new Intent(Intent.ACTION_MAIN, null);
+            launcherIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            android.content.pm.ResolveInfo best = null;
+            android.content.pm.ResolveInfo partial = null;
+            String wanted = n.replaceAll("[^a-z0-9]", "");
+            for (android.content.pm.ResolveInfo info : getPackageManager().queryIntentActivities(launcherIntent, 0)) {
+                CharSequence labelValue = info.loadLabel(getPackageManager());
+                String label = labelValue == null ? "" : labelValue.toString();
+                String normalized = label.toLowerCase().replaceAll("[^a-z0-9]", "");
+                if (normalized.equals(wanted)) { best = info; break; }
+                if (partial == null && (normalized.startsWith(wanted) || wanted.startsWith(normalized))) partial = info;
+            }
+            if (best == null) best = partial;
+            if (best != null && best.activityInfo != null) {
+                launch = new Intent(Intent.ACTION_MAIN);
+                launch.addCategory(Intent.CATEGORY_LAUNCHER);
+                launch.setClassName(best.activityInfo.packageName, best.activityInfo.name);
+            }
+        }
+        if (launch == null) return false;
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+            say("Opening " + name + " app.");
+            return true;
+        } catch (Exception e) {
+            say("Couldn't open the " + name + " app.");
+            return false;
+        }
     }
     private void openUrl(String url) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { say("Couldn't open the link."); } }
     private String enc(String value) { try { return URLEncoder.encode(value, "UTF-8"); } catch (Exception e) { return value; } }
